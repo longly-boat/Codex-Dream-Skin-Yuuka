@@ -5,7 +5,7 @@ param(
   [switch]$TakeOverStartupSession,
   [ValidateRange(250, 60000)][int]$PollIntervalMilliseconds = 1000,
   [ValidateRange(250, 60000)][int]$StableZeroMilliseconds = 1000,
-  [ValidateRange(0, 300000)][int]$GracePeriodMilliseconds = 1000,
+  [ValidateRange(0, 300000)][int]$GracePeriodMilliseconds = 400,
   [ValidateRange(0, 300000)][int]$StartupBaselineMilliseconds = 10000,
   [switch]$SelfTest
 )
@@ -774,7 +774,10 @@ try {
     if ($nowMilliseconds -lt $nextObservationAtMilliseconds) {
       $remainingMilliseconds = $nextObservationAtMilliseconds - $nowMilliseconds
       if ($eventDriven) {
-        $waitMilliseconds = [Math]::Max(1, [Math]::Min(2000, $remainingMilliseconds))
+        # PowerShell dispatches queued WMI actions between statements. Yield
+        # sooner while awaiting a new app, without polling the process table.
+        $dispatchInterval = if ($machine.Phase -eq 'idle') { 250 } else { 2000 }
+        $waitMilliseconds = [Math]::Max(1, [Math]::Min($dispatchInterval, $remainingMilliseconds))
         if ($eventSignal.WaitOne($waitMilliseconds)) {
           # AutoResetEvent coalesces an Electron process burst into one rescan
           # and can only be signaled by this watcher's two filtered WMI actions.
@@ -954,6 +957,12 @@ try {
     $rescanDelay = if ($activeRescan) { $PollIntervalMilliseconds } else { 30000 }
     if (-not $eventDriven) { $rescanDelay = [Math]::Min($rescanDelay, $PollIntervalMilliseconds) }
     $nextObservationAtMilliseconds = [int64]$clock.ElapsedMilliseconds + [int64]$rescanDelay
+    if ($machine.Phase -eq 'stock-grace-period') {
+      # Count observation time toward the existing grace deadline. A burst
+      # of renderer events must not add another full poll interval.
+      $due = [int64]$machine.GraceStartedAtMilliseconds + $GracePeriodMilliseconds
+      $nextObservationAtMilliseconds = [Math]::Min($nextObservationAtMilliseconds, $due)
+    }
   }
 
   Assert-DreamSkinAutoLaunchPlainFile -Path $StopMarkerPath

@@ -1,4 +1,4 @@
-# Codex Dream Skin Yuuka for Windows · v1.9.7
+# Codex Dream Skin Yuuka for Windows · v1.9.8
 
 [中文](README.md) · [English](README.en.md)
 
@@ -13,7 +13,7 @@
 
 ## Release 安装
 
-从 [Releases](https://github.com/longly-boat/Codex-Dream-Skin-Yuuka/releases/latest) 下载 `CodexDreamSkinYuuka-Setup-v1.9.7.exe` 和 `SHA256SUMS.txt`，核对摘要后运行安装器。安装按当前用户进行。首次安装、SmartScreen 提示、更新与卸载见 [Windows 安装指南](../docs/install-windows.md)。
+从 [Releases](https://github.com/longly-boat/Codex-Dream-Skin-Yuuka/releases/latest) 下载 `CodexDreamSkinYuuka-Setup-v1.9.8.exe` 和 `SHA256SUMS.txt`，核对摘要后运行安装器。安装按当前用户进行。首次安装、SmartScreen 提示、更新与卸载见 [Windows 安装指南](../docs/install-windows.md)。
 
 打开 **Codex Dream Skin Yuuka** 进入原生主题管理器；右键托盘图标可应用主题、切换已保存主题或恢复外观。双击托盘图标也可打开管理器。
 
@@ -76,6 +76,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\windows\scripts\
 - 通过“导入主题 ZIP…”加入主题库，再从“已保存主题”选择应用。格式和限制见 [主题管理](../docs/theme-management.md)。
 - 动态效果提供跟随系统、关闭、轻量、完整四档及五类开关，见 [动态效果](../docs/theme-motion.md)。
 - 优香安装器不注册或接管 `dreamskin://` 协议。网站的一键换肤不会被此版本接管；请下载普通主题 ZIP 后在托盘导入。
+- 首页和项目的「新聊天」页共用壁纸。关闭动态效果后仍显示静态壁纸。进入已有会话时，工作区切换为主题的纯色背景。
+- 问题卡片的「回复」框随内容增高，最多显示 6 行，超出后在框内滚动。窗口较矮时，回复框会按可用高度减少显示行数。主聊天输入框仍使用计算器图标和蓝色焦点框。
 - 动效选「完整」并启用角色动态；系统减少动态效果、窗口隐藏和暂停状态会限制动画。专属角色动效只匹配随包壁纸。
 - 今日计划支持添加、勾选和删除，保存在当前 Codex 的本机存储，重启后保留；不创建真实 Codex 目标或发送消息。独立桌宠不包含在安装包中。
 
@@ -93,7 +95,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\windows\scripts\
 
 该功能默认关闭。完成安装后，用下方受管引擎命令启用监控器，并保护启用时已打开的 Codex 会话。
 
-当前会话结束后，继续使用原版 Codex 任务栏图标即可。监控器识别新启动的官方实例后会关闭并重启一次，以加载主题；这不是官方进程启动前注入，也不能保证零等待。请在接管完成后再输入内容。
+当前会话结束后，继续使用原版 Codex 任务栏图标即可。监控器识别新启动的官方实例后，默认等待 400 毫秒再复核进程身份。确认后，Codex 会重启一次以加载主题。请在接管完成后再输入内容。
+
+排查启动耗时可查看 `%LOCALAPPDATA%\CodexDreamSkinYuuka` 中的 `auto-launch.log` 和 `startup-timing.log`。前者记录监控器识别和接管结果，后者按启动器进程 ID 记录各阶段的累计毫秒数。将相邻两条记录的 `ms` 相减即可得到该阶段的耗时。启动器的 `begin` 晚于原版入口启动，单看 `verified` 会漏掉前面的等待。
 
 **安装版请运行受管引擎中的命令**，以免登录入口依赖源码目录：
 

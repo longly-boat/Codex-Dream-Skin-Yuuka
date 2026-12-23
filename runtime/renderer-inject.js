@@ -791,6 +791,9 @@
     ];
     const owners = new Set();
     for (const input of genericInputNodes()) {
+      // Inline answers reuse the rich-text editor's composer classes, but
+      // the native question row already owns the surface and focus ring.
+      if (input.closest?.("[data-question-transcript]")) continue;
       if (canonical.some((composer) => composer.contains?.(input))) continue;
       const root = input.closest?.('[class*="ComposerLayoutRoot" i]');
       let owner = root || input.closest?.(genericComposerOwnerSelector);
@@ -1658,7 +1661,7 @@
       attributeFilter: [
         "class", "role", "data-testid", "data-app-shell-main-surface",
         "data-app-shell-active-page", "data-codex-composer-root", "type",
-        "data-mention-list-scroll-area",
+        "data-mention-list-scroll-area", "data-question-transcript",
       ],
     });
   };

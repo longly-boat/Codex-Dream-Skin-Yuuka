@@ -1432,6 +1432,34 @@ function Get-DreamSkinValidatedNodeRuntime {
   return [pscustomobject]@{ Path = $runtimePath; Version = $version; Major = $major }
 }
 
+# During startup, all validators run under the same operation lock. Keep the
+# bundled executable open without write/delete sharing from BEFORE the signature
+# check until the last use. Never carry trust into the next operation or PATH.
+$script:DreamSkinStartupNode = $null
+function Enter-DreamSkinStartupNode {
+  if ($null -ne $script:DreamSkinStartupNode) { throw 'A startup runtime is already in use.' }
+  $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'runtime\node\node.exe'
+  if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return }
+  Assert-DreamSkinNoReparseComponents -Path $path
+  $file = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+  try {
+    $runtime = Get-DreamSkinValidatedNodeRuntime -Path $path
+    if (-not (Test-DreamSkinPathEqual -Left $runtime.Path -Right $file.Name)) {
+      throw 'The bundled runtime resolved to a different executable.'
+    }
+    $script:DreamSkinStartupNode = [pscustomobject]@{ File = $file; Runtime = $runtime }
+  } catch {
+    $file.Dispose()
+    throw
+  }
+}
+
+function Exit-DreamSkinStartupNode {
+  $pin = $script:DreamSkinStartupNode
+  $script:DreamSkinStartupNode = $null
+  if ($null -ne $pin) { $pin.File.Dispose() }
+}
+
 function Get-DreamSkinNodeRuntime {
   param([int]$MinimumMajor = 22)
 
@@ -1449,6 +1477,15 @@ function Get-DreamSkinNodeRuntime {
   # rejected before it is ever executed.
   $runtimeRoot = Split-Path -Parent $PSScriptRoot
   $bundledNode = Join-Path $runtimeRoot 'runtime\node\node.exe'
+  $pin = $script:DreamSkinStartupNode
+  if ($null -ne $pin) {
+    Assert-DreamSkinNoReparseComponents -Path $bundledNode
+    if (-not $pin.File.CanRead -or $pin.Runtime.Major -lt $MinimumMajor -or
+      -not (Test-DreamSkinPathEqual -Left $pin.File.Name -Right $bundledNode)) {
+      throw 'The pinned startup runtime is unavailable or incompatible.'
+    }
+    return $pin.Runtime.PSObject.Copy()
+  }
   if (Test-Path -LiteralPath $bundledNode -PathType Leaf) {
     return Get-DreamSkinValidatedNodeRuntime -Path $bundledNode -MinimumMajor $MinimumMajor
   }
@@ -2044,6 +2081,22 @@ function Test-DreamSkinCodexPortOwner {
   foreach ($listener in $listeners) {
     if ($listener.LocalAddress -notin @('127.0.0.1', '::1')) { return $false }
     if ($enforceProcess -and [int]$listener.OwningProcess -ne $ExpectedProcessId) { return $false }
+    # Package activation supplied the exact PID. Query its live process directly
+    # on each side of the CDP handshake, without a WMI round trip per check.
+    if ($enforceProcess -and $enforceSession) {
+      $owner = Get-Process -Id $ExpectedProcessId -ErrorAction SilentlyContinue
+      if ($null -eq $owner) { return $false }
+      try {
+        if ($owner.SessionId -ne $ExpectedSessionId) { return $false }
+        $path = $owner.Path
+        if ($path) {
+          if (-not (Test-DreamSkinPathEqual -Left $path -Right $Codex.Executable)) { return $false }
+          continue
+        }
+      } catch {
+        # If MainModule is inaccessible, retain the original CIM verification.
+      } finally { $owner.Dispose() }
+    }
     $process = Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$listener.OwningProcess)" -ErrorAction SilentlyContinue
     $processPath = if ($process) { Get-DreamSkinProcessExecutablePath -ProcessInfo $process } else { $null }
     $ownerSessionId = -1
@@ -2240,6 +2293,17 @@ function Get-DreamSkinRecordedProcessSessionEvidence {
     [Parameter(Mandatory = $true)][string]$Description
   )
 
+  # Most saved PIDs have already exited by the next launch. Only a definite
+  # "no process" can short-circuit the full identity check below.
+  try {
+    $probe = Get-Process -Id $ProcessId -ErrorAction Stop
+    if ($null -ne $probe) { $probe.Dispose() }
+  } catch {
+    if ($_.FullyQualifiedErrorId -eq 'NoProcessFoundForGivenId,Microsoft.PowerShell.Commands.GetProcessCommand') {
+      return $null
+    }
+    throw
+  }
   $processInfo = Get-CimInstance Win32_Process -Filter "ProcessId = $ProcessId" `
     -ErrorAction Stop
   if ($null -eq $processInfo) { return $null }

@@ -52,14 +52,24 @@ html[data-dream-skin="active"] :is(#root, [data-app-shell-frame], [data-app-shel
   background-color: transparent !important;
   background-image: none !important;
 }
-/* Codex 26.1117 paints a separate backing behind main and its header. Keep
-   its native geometry/edge effects; only Home lets the wallpaper through. */
-html[data-dream-skin="active"] [data-app-shell-frame="true"] [data-app-shell-workspace="true"] > [data-app-shell-surface-backing="true"] {
-  background-color: var(--ds-bg) !important;
+/* 26.1117 paints directly on the workspace backing. 26.1218 wraps it in
+   the active page and paints on ::before. Leave cached pages, nested panels
+   and the native ::after edge alone. */
+html[data-dream-skin="active"][data-dream-page="home"] {
+  --yuuka-workspace-fill: transparent;
+}
+html[data-dream-skin="active"] [data-app-shell-frame="true"] :is(
+  [data-app-shell-workspace="true"],
+  [data-app-shell-workspace="true"] > [data-app-shell-active-page="true"] > [data-app-shell-page-surface="true"]
+) > [data-app-shell-surface-backing="true"] {
+  background-color: var(--yuuka-workspace-fill, var(--ds-bg)) !important;
   background-image: none !important;
 }
-html[data-dream-skin="active"][data-dream-page="home"] [data-app-shell-frame="true"] [data-app-shell-workspace="true"] > [data-app-shell-surface-backing="true"] {
-  background-color: transparent !important;
+html[data-dream-skin="active"] [data-app-shell-frame="true"] [data-app-shell-workspace="true"]
+  > [data-app-shell-active-page="true"] > [data-app-shell-page-surface="true"]
+  > [data-app-shell-surface-backing="true"]::before {
+  background-color: inherit !important;
+  background-image: none !important;
 }
 html[data-dream-skin="active"] [data-ds-part="main"] {
   color: var(--ds-text) !important;
@@ -298,6 +308,22 @@ html[data-dream-skin="active"] :is([data-ds-part="dialog"], [role="menu"], [role
 html[data-dream-skin="active"] :is(button, a, input, textarea, [contenteditable="true"]):focus-visible {
   outline: 2px solid var(--ds-cyan);
   outline-offset: 2px;
+}
+/* The question row draws its own focus ring around the editor and actions.
+   Keep keyboard focus visible on the actions and on standalone fields. */
+html[data-dream-skin="active"] [class~="focus-within:ring-1"] [data-question-transcript] :is(textarea, [contenteditable="true"]):focus {
+  outline: none !important;
+}
+/* The native utilities layer sets important two-line limits, including a
+   fixed height on expansion. Grow in whole lines, then scroll in place. */
+@layer utilities {
+  html[data-dream-skin="active"] [data-question-transcript] [data-composer-input-layout="multiline"] {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: 6lh !important;
+    max-height: clamp(1lh, round(down, 25dvh / var(--codex-window-zoom, 1), 1lh), 6lh) !important;
+    overflow-y: auto !important;
+  }
 }
 /* The native scroll frame clips the editor outline. Keep the focus indicator
    on the rounded shell instead, ahead of the shared motion outline. Preserve

@@ -1,4 +1,4 @@
-# Codex Dream Skin Yuuka for Windows · v1.9.7
+# Codex Dream Skin Yuuka for Windows · v1.9.8
 
 [中文](README.md) · [English](README.en.md)
 
@@ -13,7 +13,7 @@ The first independent Windows Yuuka release brings a Blue Archive-inspired home 
 
 ## Release installation
 
-Download `CodexDreamSkinYuuka-Setup-v1.9.7.exe` and `SHA256SUMS.txt` from [Releases](https://github.com/longly-boat/Codex-Dream-Skin-Yuuka/releases/latest), verify the checksum, and run the installer. Installation is per user. See the [Windows installation guide](../docs/install-windows.en.md) for first launch, SmartScreen prompts, updates, and removal.
+Download `CodexDreamSkinYuuka-Setup-v1.9.8.exe` and `SHA256SUMS.txt` from [Releases](https://github.com/longly-boat/Codex-Dream-Skin-Yuuka/releases/latest), verify the checksum, and run the installer. Installation is per user. See the [Windows installation guide](../docs/install-windows.en.md) for first launch, SmartScreen prompts, updates, and removal.
 
 Open **Codex Dream Skin Yuuka** to enter the native theme manager. Right-click the tray icon to apply a theme, switch saved themes, or restore the appearance. Double-clicking the icon also opens the manager.
 
@@ -76,6 +76,8 @@ The native manager adjusts the current theme's background transparency and moves
 - Use **Import Theme ZIP…** to add a pack to the library, then apply it from **Saved Themes**. See [theme management](../docs/theme-management.en.md) for formats and limits.
 - Motion offers System, Off, Subtle, and Full modes plus five effect switches. See [motion settings](../docs/theme-motion.en.md).
 - The Yuuka installer does not register or take over the `dreamskin://` protocol. Download an ordinary theme ZIP and import it from the tray instead of using the website's apply link.
+- Home and project New Chat pages share a wallpaper. Turning motion off keeps the still image. Opening a conversation switches the workspace to a solid color.
+- Replies to questions expand to six lines before scrolling, or fewer in short windows. The main composer keeps its calculator icon and blue focus ring.
 - Choose Full motion and enable character effects. Reduced motion, hidden windows, and pause can limit animation; character effects only match the bundled artwork.
 - Daily Plan supports adding, checking, and deleting items in the current Codex local storage, including after restart. It does not create actual Codex goals or send messages. A separate desktop pet is not included.
 
@@ -93,7 +95,9 @@ Use `-Status` to inspect the setting or `-Set System` to restore the system mate
 
 This option is off by default. After installation, use the managed engine command below to enable the per-user watcher while protecting the already-open Codex session.
 
-After that session ends, keep using the original Codex taskbar icon. The watcher identifies a newly started official instance and restarts it once to load the theme. This does not inject before the official process starts or guarantee zero delay. Wait for handoff to finish before entering new content.
+After that session ends, keep using the original Codex taskbar icon. Once the watcher detects a new official instance, it waits 400 ms by default before confirming the process identity. Codex then restarts once to load the theme. Wait for handoff to finish before entering new content.
+
+To diagnose a slow launch, check `auto-launch.log` and `startup-timing.log` under `%LOCALAPPDATA%\CodexDreamSkinYuuka`. The former records watcher detection and the handoff result. The latter records cumulative milliseconds by launcher process ID. Subtract consecutive `ms` values for the same launcher to time each stage. The interval from `begin` to `verified` excludes the time between Store activation and launcher startup.
 
 **Installed copies should use the managed engine command**, keeping login startup independent of the source checkout:
 
