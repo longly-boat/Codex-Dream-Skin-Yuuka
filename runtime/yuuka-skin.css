@@ -312,6 +312,9 @@ html[data-dream-skin="active"] :is(button, a, input, textarea, [contenteditable=
     outline: none !important;
   }
   html[data-dream-skin="active"] [data-ds-part="composer"]:has(:is(textarea, [contenteditable="true"]):focus) {
+    /* The installed presets also resolve these colors through inline var(). */
+    --ds-community-composer-border-color: transparent !important;
+    --ds-community-composer-border-top-color: transparent !important;
     border-color: transparent !important;
     outline: 2px solid var(--ds-cyan) !important;
     outline-offset: -2px !important;

@@ -10,6 +10,9 @@
   const HOME_HUD_ID = "chatgpt-internet-angel-hud";
   const SHELL_ATTR = "data-dream-shell";
   const PART_ATTR = "data-ds-part";
+  // A temporary focus override must not create an inline border bridge for a
+  // property the installed theme never defined.
+  const communityStart = cssText.indexOf("@layer dreamskin-community {");
   const COMPOSER_BORDER_BRIDGES = [
     "border-color", "border-top-color", "border-right-color", "border-bottom-color",
     "border-left-color", "border-width", "border-top-width", "border-right-width",
@@ -18,7 +21,7 @@
   ].map((property) => ({
     property,
     variable: `--ds-community-composer-${property}`,
-  })).filter(({ variable }) => cssText.includes(`${variable}:`));
+  })).filter(({ variable }) => communityStart >= 0 && cssText.includes(`${variable}:`, communityStart));
   const ROOT_ATTRS = [
     "data-dream-skin", SHELL_ATTR, "data-dream-theme", "data-dream-page", "data-dream-upload-alpha", "data-dream-user-transparency",
     "data-dream-art-wide", "data-dream-art-safe", "data-dream-task-mode",
@@ -53,7 +56,6 @@
   // authored RGB/alpha (including percentages); local preferences replace alpha
   // rather than multiplying it. Opaque legacy literals use the same 30% default
   // as public background tokens. Explicit `transparent` remains an empty layer.
-  const communityStart = cssText.indexOf("@layer dreamskin-community {");
   if (communityStart >= 0) {
     const communityCss = cssText.slice(communityStart).replace(
       /(^[ \t]*background-color:\s*)([^;]+?)(\s*!important;)/gm,

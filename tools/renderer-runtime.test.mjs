@@ -968,7 +968,12 @@ export async function runRendererRuntimeTest(assetRoot) {
   assert.ok([...cached.domNodes].every((node) => node.getAttribute("data-ds-part") === null),
     "Cleanup must remove active parts and stale markers inside inactive pages.");
 
-  const composerBridgeCss = `@layer dreamskin-community {
+  const composerBridgeCss = `@layer dreamskin-accessibility {
+    [data-ds-part="composer"]:focus-within {
+      --ds-community-composer-border-top-color: transparent !important;
+    }
+  }
+  @layer dreamskin-community {
     [data-ds-part="composer"] {
       --ds-community-composer-border-color: rgba(255, 255, 255, 0.28) !important;
       --ds-community-composer-border-width: 1px !important;
@@ -980,6 +985,8 @@ export async function runRendererRuntimeTest(assetRoot) {
   bridgedComposer.partFixtures.composer.style.setProperty("border-width", "2px", "important");
   bridgedComposer.partFixtures.composer.style.setProperty("border-style", "dashed");
   vm.runInNewContext(bridgedComposer.payloadFor({}, composerBridgeCss), bridgedComposer.context);
+  assert.equal(bridgedComposer.partFixtures.composer.style.getPropertyValue("border-top-color"), "",
+    "A focus-only override must not install an inline bridge for a missing theme property");
   for (const property of ["border-color", "border-width", "border-style"]) {
     assert.equal(
       bridgedComposer.partFixtures.composer.style.getPropertyValue(property),

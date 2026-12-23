@@ -40,7 +40,7 @@ async function launch(t, material = 'system', platform = 'windows', yuuka = fals
   // to Yuuka, whose separate artwork/controller tests cover its own animation.
   const themeDirectory = path.join(directory, yuuka ? 'yuuka-theme' : 'internet-angel-theme');
   await mkdir(themeDirectory);
-  for (const name of yuuka ? ['theme.json', 'background.png'] : ['theme.json', 'dream-reference.jpg']) {
+  for (const name of yuuka ? ['theme.json', 'background.png', 'theme.css'] : ['theme.json', 'dream-reference.jpg']) {
     await copyFile(new URL(`../${yuuka ? 'windows' : 'macos'}/assets/${name}`, import.meta.url), path.join(themeDirectory, name));
   }
   const browser = await chromium.launch({headless:true,
