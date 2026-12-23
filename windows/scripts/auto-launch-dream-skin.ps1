@@ -539,6 +539,7 @@ function Get-DreamSkinAutoLaunchObservation {
         Test-DreamSkinPathEqual -Left $processPath -Right "$($_.Executable)"
       })
       if ($matches.Count -eq 1) {
+        Assert-DreamSkinNotSkydive -ProcessInfo $process
         $registeredProcesses += $process
       } elseif ($matches.Count -gt 1) {
         throw "A Codex process matches more than one validated install: PID $($process.ProcessId)"
