@@ -93,7 +93,9 @@ Use `-Status` to inspect the setting or `-Set System` to restore the system mate
 
 This option is off by default. After installation, use the managed engine command below to enable the per-user watcher while protecting the already-open Codex session.
 
-After that session ends, keep using the original Codex taskbar icon. The watcher identifies a newly started official instance and restarts it once to load the theme. This does not inject before the official process starts or guarantee zero delay. Wait for handoff to finish before entering new content.
+After that session ends, keep using the original Codex taskbar icon. Once the watcher detects a new official instance, it waits 400 ms by default before confirming the process identity. Codex then restarts once to load the theme. Wait for handoff to finish before entering new content.
+
+To diagnose a slow launch, check `auto-launch.log` and `startup-timing.log` under `%LOCALAPPDATA%\CodexDreamSkinYuuka`. The former records watcher detection and the handoff result. The latter records cumulative milliseconds by launcher process ID. Subtract consecutive `ms` values for the same launcher to time each stage. The interval from `begin` to `verified` excludes the time between Store activation and launcher startup.
 
 **Installed copies should use the managed engine command**, keeping login startup independent of the source checkout:
 

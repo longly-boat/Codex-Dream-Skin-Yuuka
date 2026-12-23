@@ -213,6 +213,7 @@ function Invoke-DreamSkinNative {
     }
   }
   if ($ArgumentList -contains '--once') {
+    if ($ArgumentList -contains '--allow-hidden-document') { throw 'Hidden-document permission is verify-only.' }
     $script:onceCalls += 1
     return [pscustomobject]@{ ExitCode = 2; Output = @('{"pass":false}') }
   }

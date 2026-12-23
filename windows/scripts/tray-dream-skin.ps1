@@ -54,9 +54,11 @@ try {
   $initializationWaitMilliseconds = $initializationClock.ElapsedMilliseconds
   $initializationStatus = 'failed'
   try {
+    Enter-DreamSkinStartupNode
     $paths = Initialize-DreamSkinThemeStore -SkillRoot $SkillRoot -StateRoot $StateRoot
     $initializationStatus = 'success'
   } finally {
+    Exit-DreamSkinStartupNode
     Exit-DreamSkinOperationLock -Mutex $initializationLock
     try {
       [IO.File]::AppendAllText((Join-Path $StateRoot 'startup-timing.log'),

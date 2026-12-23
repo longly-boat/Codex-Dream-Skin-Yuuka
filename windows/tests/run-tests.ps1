@@ -13,6 +13,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 & (Join-Path $PSScriptRoot 'yuuka-migration.tests.ps1')
 & (Join-Path $PSScriptRoot 'yuuka-product.tests.ps1')
 & (Join-Path $PSScriptRoot 'yuuka-bootstrap-lifecycle.tests.ps1')
+& (Join-Path $PSScriptRoot 'startup-runtime.tests.ps1') -Root $Root
 
 if ((Resolve-DreamSkinLanguage -Language 'zh-CN') -cne 'zh-CN' -or
   (Resolve-DreamSkinLanguage -Language 'en-US') -cne 'en-US') {

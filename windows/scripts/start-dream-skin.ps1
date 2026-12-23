@@ -38,7 +38,12 @@ function Assert-DreamSkinAutoRestartStableZero {
   if (@($first.TargetProcesses).Count -ne 0) {
     throw 'A new Codex process appeared before the automatic managed launch.'
   }
-  Start-Sleep -Milliseconds $StableMilliseconds
+  # Load the Store activation interop during the mandatory quiet period.
+  # Both snapshots and the full minimum separation remain in force.
+  $quiet = [Diagnostics.Stopwatch]::StartNew()
+  Initialize-DreamSkinPackageLauncher
+  $remaining = $StableMilliseconds - $quiet.ElapsedMilliseconds
+  if ($remaining -gt 0) { Start-Sleep -Milliseconds $remaining }
   Assert-DreamSkinAutoRestartControlClear -StateRoot $StateRoot
   $second = Get-DreamSkinRegisteredCodexProcessSnapshot -RegisteredInstalls $registeredInstalls `
     -ExpectedSessionId $ExpectedSessionId
@@ -190,7 +195,9 @@ try {
     throw 'Saved-theme selection requires the verified background startup operation.'
   }
   if ($ProfilePath) { $ProfilePath = [System.IO.Path]::GetFullPath($ProfilePath) }
+  if ($AutoRestartStock) { Enter-DreamSkinStartupNode }
   $node = Get-DreamSkinNodeRuntime
+  Write-DreamSkinStartupTiming 'runtime-ready'
   $currentCodex = Get-DreamSkinCodexInstall
   $codex = $currentCodex
   $sessionParameters = @{}
@@ -241,7 +248,9 @@ try {
   $VerifyPath = Join-Path $StateRoot 'verify.log'
   $AcrylicStdoutPath = Join-Path $StateRoot 'acrylic-monitor.log'
   $AcrylicStderrPath = Join-Path $StateRoot 'acrylic-monitor-error.log'
+  Write-DreamSkinStartupTiming 'theme-store-begin'
   $themePaths = Initialize-DreamSkinThemeStore -SkillRoot (Split-Path -Parent $PSScriptRoot) -StateRoot $StateRoot
+  Write-DreamSkinStartupTiming 'theme-store-ready'
   $pauseWasSet = Test-DreamSkinPaused -StateRoot $StateRoot
   if ($RequireUnpaused -and $pauseWasSet) {
     $startFailureCategory = 'superseded'
@@ -302,7 +311,14 @@ try {
     }
   }
 
-  $currentProcesses = @(Get-DreamSkinCodexProcesses -Codex $currentCodex @sessionParameters)
+  $savedIsDifferent = [bool]($null -ne $savedCodex -and
+    -not (Test-DreamSkinPathEqual -Left $savedCodex.Executable -Right $currentCodex.Executable))
+  # A single-install automatic launch gets a fresh, identity-bound snapshot
+  # below. Only manual launches and multi-version conflict checks need this list.
+  $currentProcesses = @()
+  if (-not $AutoRestartStock -or $savedIsDifferent) {
+    $currentProcesses = @(Get-DreamSkinCodexProcesses -Codex $currentCodex @sessionParameters)
+  }
   $codexToStop = $currentCodex
   $cdpIdentity = Get-DreamSkinVerifiedCdpIdentity -Port $Port -Codex $currentCodex `
     @sessionParameters
@@ -318,8 +334,6 @@ try {
       $codexToStop = $runningRegistered.Codex
     }
   }
-  $savedIsDifferent = [bool]($null -ne $savedCodex -and
-    -not (Test-DreamSkinPathEqual -Left $savedCodex.Executable -Right $currentCodex.Executable))
   if ($savedIsDifferent) {
     $savedProcesses = Get-DreamSkinCodexProcesses -Codex $savedCodex @sessionParameters
     $savedOwnsPort = Test-DreamSkinCodexPortOwner -Port $Port -Codex $savedCodex `
@@ -379,12 +393,8 @@ try {
     $cdpIdentity = $null
     $debugReady = $false
   }
-  $codexProcesses = @(if (Test-DreamSkinPathEqual -Left $codexToStop.Executable -Right $currentCodex.Executable) {
-    $currentProcesses
-  } else {
-    Get-DreamSkinCodexProcesses -Codex $codexToStop @sessionParameters
-  })
   if ($AutoRestartStock) {
+    Write-DreamSkinStartupTiming 'reservation-recheck'
     # Revalidate both the reservation and the complete registered Codex process
     # set under the operation mutex. A session that exited, was replaced, or
     # gained another process cannot transfer its one-shot authorization.
@@ -414,6 +424,10 @@ try {
       return
     }
     $codexProcesses = @($autoRestartSnapshot.Processes)
+  } elseif (Test-DreamSkinPathEqual -Left $codexToStop.Executable -Right $currentCodex.Executable) {
+    $codexProcesses = $currentProcesses
+  } else {
+    $codexProcesses = @(Get-DreamSkinCodexProcesses -Codex $codexToStop @sessionParameters)
   }
   $closedExistingCodex = $false
   if (-not $debugReady -and $codexProcesses.Count -gt 0) {
@@ -632,6 +646,9 @@ try {
 
     $startFailureCategory = 'cdp-endpoint-unavailable'
     $deadline = (Get-Date).AddSeconds(45)
+    # Compile the window probe while Electron starts. HWND discovery and the
+    # live process/port checks still happen only after endpoint verification.
+    if ($AutoRestartStock -and $launchedWithCdp) { Initialize-DreamSkinWin32WindowProbe }
     $cdpIdentity = Get-DreamSkinVerifiedCdpIdentity -Port $Port -Codex $codex `
       @cdpOwnerParameters
     while ($null -eq $cdpIdentity) {
@@ -647,7 +664,7 @@ try {
         }
         throw "Codex did not expose a verified loopback CDP endpoint on port $Port within 45 seconds."
       }
-      Start-Sleep -Milliseconds 400
+      if ($AutoRestartStock) { Start-Sleep -Milliseconds 120 } else { Start-Sleep -Milliseconds 400 }
       $cdpIdentity = Get-DreamSkinVerifiedCdpIdentity -Port $Port -Codex $codex `
         @cdpOwnerParameters
     }
@@ -1086,7 +1103,7 @@ try {
         $onceArguments = @(
           $Injector, '--once', '--port', "$Port",
           '--browser-id', $cdpIdentity.BrowserId, '--theme-dir', $themePaths.Active,
-          '--timeout-ms', '15000', '--allow-hidden-document'
+          '--timeout-ms', '15000'
         ) + $injectorWindowArgs
         $once = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList $onceArguments -SeparateStderr
         Write-DreamSkinUtf8FileAtomically -Path $VerifyPath -Content (
@@ -1332,6 +1349,7 @@ try {
   }
   throw $startError
 } finally {
+  if ($AutoRestartStock) { Exit-DreamSkinStartupNode }
   if ($null -ne $operationLock) { Exit-DreamSkinOperationLock -Mutex $operationLock }
 }
 

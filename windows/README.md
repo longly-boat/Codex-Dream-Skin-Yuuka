@@ -93,7 +93,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\windows\scripts\
 
 该功能默认关闭。完成安装后，用下方受管引擎命令启用监控器，并保护启用时已打开的 Codex 会话。
 
-当前会话结束后，继续使用原版 Codex 任务栏图标即可。监控器识别新启动的官方实例后会关闭并重启一次，以加载主题；这不是官方进程启动前注入，也不能保证零等待。请在接管完成后再输入内容。
+当前会话结束后，继续使用原版 Codex 任务栏图标即可。监控器识别新启动的官方实例后，默认等待 400 毫秒再复核进程身份。确认后，Codex 会重启一次以加载主题。请在接管完成后再输入内容。
+
+排查启动耗时可查看 `%LOCALAPPDATA%\CodexDreamSkinYuuka` 中的 `auto-launch.log` 和 `startup-timing.log`。前者记录监控器识别和接管结果，后者按启动器进程 ID 记录各阶段的累计毫秒数。将相邻两条记录的 `ms` 相减即可得到该阶段的耗时。启动器的 `begin` 晚于原版入口启动，单看 `verified` 会漏掉前面的等待。
 
 **安装版请运行受管引擎中的命令**，以免登录入口依赖源码目录：
 
