@@ -186,6 +186,66 @@ test('Yuuka preserves the native shell backing geometry while revealing Home aft
   assert.equal((await paint()).color, home.panel, 'removing the theme restores native paint');
 });
 
+test('Yuuka reveals the wallpaper through the active page backing in Codex 26.1218', options, async (t) => {
+  const {page, install} = await launch(t, 'system', 'windows', true);
+  await page.setViewportSize({width:2560, height:1392});
+  await page.addStyleTag({content:`
+    [data-app-shell-surface-backing] {position:absolute;inset:36px 0 0 290px;pointer-events:none}
+    [data-app-shell-surface-backing]::before {
+      content:"";position:absolute;inset:0;z-index:-1;border-radius:12px 0 0 12px;background:rgb(247 251 255 / .97)
+    }
+    [data-app-shell-surface-backing]::after {content:"";position:absolute;inset:0;z-index:45;border:1px solid #123456}
+  `});
+  await page.evaluate(() => {
+    const frame = document.createElement('div');
+    frame.setAttribute('data-app-shell-frame', 'true');
+    frame.innerHTML = `<div data-app-shell-workspace="true" data-app-shell-workspace-row="true" style="position:fixed;inset:0">
+      <div data-app-shell-active-page="false" hidden><div data-app-shell-page-surface="true">
+        <div id="cached" data-app-shell-surface-backing="true"></div>
+      </div></div>
+      <div data-app-shell-active-page="true" style="display:contents">
+        <div data-app-shell-page-surface="true" style="display:contents">
+          <div id="active" data-app-shell-surface-backing="true"></div>
+          <aside hidden><div id="nested" data-app-shell-surface-backing="true"></div></aside>
+        </div>
+      </div></div>`;
+    document.body.appendChild(frame);
+    frame.querySelector('#active').after(document.querySelector('main'));
+  });
+  const paint = () => page.evaluate(() => {
+    const backing = document.querySelector('#active');
+    const before = (id) => getComputedStyle(document.querySelector(id), '::before').backgroundColor;
+    return {color:getComputedStyle(backing).backgroundColor, fill:before('#active'),
+      cached:before('#cached'), nested:before('#nested'), edge:getComputedStyle(backing, '::after').borderTopColor};
+  });
+  const native = 'rgba(247, 251, 255, 0.97)';
+  const home = await paint();
+  assert.equal(home.fill, 'rgba(0, 0, 0, 0)', 'the native ::before fill must not obscure the wallpaper');
+  assert.equal(home.color, home.fill);
+  assert.equal(home.cached, native);
+  assert.equal(home.nested, native);
+  assert.equal(home.edge, 'rgb(18, 52, 86)');
+  await install(settings('off'));
+  // Sample the composited image away from controls. A loaded body image alone
+  // does not prove that the workspace above it lets any artwork through.
+  await page.evaluate(() => document.body.style.setProperty('--dream-skin-art', 'linear-gradient(blue, blue)', 'important'));
+  const sample = await page.screenshot({clip:{x:2300, y:700, width:2, height:2}});
+  const [red, , blue] = await page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    return [...ctx.getImageData(0, 0, 1, 1).data];
+  }, `data:image/png;base64,${sample.toString('base64')}`);
+  assert.ok(blue - red > 150, 'the wallpaper must be visible through the workspace with motion off');
+  await page.evaluate(() => document.querySelector('[data-testid="home-icon"]').remove());
+  await page.waitForFunction(() => document.documentElement.dataset.dreamPage === 'thread');
+  assert.equal((await paint()).color, 'rgb(238, 246, 252)');
+  await page.evaluate(() => window.__CODEX_DREAM_SKIN_STATE__.cleanup());
+  assert.equal((await paint()).fill, native, 'cleanup restores the native backing');
+});
+
 test('Yuuka keeps one composer focus ring outside the clipped editor and preserves toolbar focus', options, async (t) => {
   const {page, install} = await launch(t, 'system', 'windows', true);
   const paint = () => page.evaluate(() => {
