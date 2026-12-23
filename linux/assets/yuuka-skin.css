@@ -299,6 +299,24 @@ html[data-dream-skin="active"] :is(button, a, input, textarea, [contenteditable=
   outline: 2px solid var(--ds-cyan);
   outline-offset: 2px;
 }
+/* The native scroll frame clips the editor outline. Keep the focus indicator
+   on the rounded shell instead, ahead of the shared motion outline. Preserve
+   border widths so focus never shifts text, attachments or the toolbar. */
+@layer dreamskin-accessibility {
+  html[data-dream-skin="active"] [data-ds-part="composer"] {
+    /* Switch strokes in the same frame, including when focus leaves. */
+    transition-property: color, background-color !important;
+  }
+  html[data-dream-skin="active"] [data-ds-part="composer"]:focus-within:not(:focus-visible),
+  html[data-dream-skin="active"] [data-ds-part="composer"] :is(textarea, [contenteditable="true"]):focus {
+    outline: none !important;
+  }
+  html[data-dream-skin="active"] [data-ds-part="composer"]:has(:is(textarea, [contenteditable="true"]):focus) {
+    border-color: transparent !important;
+    outline: 2px solid var(--ds-cyan) !important;
+    outline-offset: -2px !important;
+  }
+}
 html[data-dream-skin="active"] [data-ds-part="dialog"] [class*="text-token-foreground"] { color: var(--ds-text) !important; }
 html[data-dream-skin="active"] [data-ds-part="dialog"] [class*="text-token-description-foreground"] { color: var(--ds-muted) !important; }
 

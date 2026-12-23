@@ -186,6 +186,58 @@ test('Yuuka preserves the native shell backing geometry while revealing Home aft
   assert.equal((await paint()).color, home.panel, 'removing the theme restores native paint');
 });
 
+test('Yuuka keeps one composer focus ring outside the clipped editor and preserves toolbar focus', options, async (t) => {
+  const {page, install} = await launch(t, 'system', 'windows', true);
+  const paint = () => page.evaluate(() => {
+    const shell = document.querySelector('[data-ds-part="composer"]');
+    const focused = getComputedStyle(document.activeElement);
+    const c = getComputedStyle(shell);
+    return {
+      size: [shell.offsetWidth, shell.offsetHeight],
+      shell: [c.outlineStyle, c.outlineWidth, c.outlineOffset, c.outlineColor],
+      border: [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor],
+      control: focused.outlineStyle,
+      calculator: c.backgroundImage !== 'none',
+    };
+  });
+  for (const mode of ['full', 'off']) {
+    if (mode === 'off') await install(settings('off'));
+    for (const variant of ['empty', 'text', 'attachment', 'textarea']) {
+      await page.evaluate((variant) => {
+        const shell = document.querySelector('.composer-surface-chrome');
+        shell.style.height = 'auto';
+        // Codex clips the editing area independently of attachments and the footer.
+        shell.innerHTML = `
+          ${variant === 'attachment' ? '<div style="height:95px">Attachment</div>' : ''}
+          <div style="overflow:auto;max-height:40px;padding:0 12px">
+            ${variant === 'textarea' ? '<textarea id="prompt"></textarea>' :
+              '<div id="prompt" class="ProseMirror" contenteditable="true" style="min-height:40px"></div>'}
+          </div>
+          <button id="prompt-action">Add</button>`;
+        if (variant === 'text' || variant === 'attachment') {
+          shell.querySelector('#prompt').innerText = 'First line\nSecond line\nThird line';
+        }
+      }, variant);
+      const before = await paint();
+      await page.locator('#prompt').focus();
+      const editing = await paint();
+      assert.equal(editing.control, 'none', mode + '/' + variant + ': no clipped inner ring');
+      assert.deepEqual(editing.shell.slice(0, 3), ['solid', '2px', '-2px']);
+      assert.notEqual(editing.shell[3], 'rgba(0, 0, 0, 0)');
+      assert.deepEqual(editing.border, Array(4).fill('rgba(0, 0, 0, 0)'));
+      assert.equal(editing.calculator, true);
+      assert.deepEqual(editing.size, before.size);
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'prompt-action');
+      const toolbar = await paint();
+      assert.equal(toolbar.control, 'solid', 'keyboard focus stays visible on buttons');
+      assert.equal(toolbar.shell[0], 'none', 'the focused button owns its ring');
+      await page.locator('#prompt-action').blur();
+      assert.deepEqual(await paint(), before, 'blur restores the original chrome');
+    }
+  }
+});
+
 test('Yuuka paints one selected sidebar row and preserves nested title focus and actions', options, async (t) => {
   const {page, install} = await launch(t, 'system', 'windows', true);
   await page.evaluate(() => {
