@@ -298,6 +298,55 @@ test('Yuuka keeps one composer focus ring outside the clipped editor and preserv
   }
 });
 
+test('Yuuka leaves the question reply ring on its row and grows to six lines', options, async (t) => {
+  const {page, install} = await launch(t, 'system', 'windows', true);
+  await page.addStyleTag({content:`@layer utilities {
+    #reply-row:focus-within {box-shadow:0 0 0 1px navy}
+    .reply-frame {max-height:2lh !important; overflow-y:auto; line-height:20px}
+    :where([data-question-expanded]) .reply-frame {height:2lh !important; min-height:2lh !important}
+  }`});
+  await page.evaluate(() => {
+    document.querySelector('[data-testid="home-icon"]').remove();
+    document.querySelector('main').insertAdjacentHTML('afterbegin', `
+      <div id="reply-row" class="focus-within:ring-1" style="width:400px;display:flex;align-items:center">
+        <div data-question-transcript style="min-width:0;flex:1">
+          <div class="reply-frame RichTextInput-test composer-test" data-composer-input-layout="multiline">
+            <div id="reply" class="ProseMirror" role="textbox" contenteditable="true"></div>
+          </div>
+        </div>
+        <button id="skip">Skip</button><button>Send</button>
+      </div>`);
+  });
+  await page.waitForFunction(() => document.documentElement.dataset.dreamPage === 'thread');
+  const frame = page.locator('.reply-frame'), reply = page.locator('#reply');
+  const lineCount = () => frame.evaluate(e => e.clientHeight / parseFloat(getComputedStyle(e).lineHeight));
+  for (const mode of ['full', 'off']) {
+    if (mode === 'off') await install(settings('off'));
+    await reply.fill('one');
+    assert.equal(await frame.getAttribute('data-ds-part'), null, 'a reply is not a second chat composer');
+    assert.equal(await frame.evaluate(e => getComputedStyle(e).backgroundImage), 'none');
+    assert.equal(await reply.evaluate(e => getComputedStyle(e).outlineStyle), 'none');
+    assert.notEqual(await page.locator('#reply-row').evaluate(e => getComputedStyle(e).boxShadow), 'none');
+    assert.equal(await lineCount(), 1);
+    await page.locator('#reply-row').evaluate(e => e.setAttribute('data-question-expanded', ''));
+    for (let n = 2; n <= 8; n++) {
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type('line');
+      assert.equal(await lineCount(), Math.min(n, 6));
+    }
+    assert.equal(await frame.evaluate(e => e.scrollHeight > e.clientHeight && getComputedStyle(e).overflowY === 'auto'), true);
+    assert.equal(await page.locator('[data-ds-part="composer"]').count(), 1);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'skip');
+    await page.setViewportSize({width:640, height:320});
+    assert.equal(await lineCount(), 4, 'keep the reply within a quarter of a short window');
+    await page.setViewportSize({width:1280, height:800});
+    await page.locator('#reply-row').evaluate(e => e.removeAttribute('data-question-expanded'));
+  }
+  await page.evaluate(() => window.__CODEX_DREAM_SKIN_STATE__.cleanup());
+  assert.equal(await lineCount(), 2, 'native two-line limit returns on cleanup');
+});
+
 test('Yuuka paints one selected sidebar row and preserves nested title focus and actions', options, async (t) => {
   const {page, install} = await launch(t, 'system', 'windows', true);
   await page.evaluate(() => {

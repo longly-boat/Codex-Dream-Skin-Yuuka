@@ -309,6 +309,22 @@ html[data-dream-skin="active"] :is(button, a, input, textarea, [contenteditable=
   outline: 2px solid var(--ds-cyan);
   outline-offset: 2px;
 }
+/* The question row draws its own focus ring around the editor and actions.
+   Keep keyboard focus visible on the actions and on standalone fields. */
+html[data-dream-skin="active"] [class~="focus-within:ring-1"] [data-question-transcript] :is(textarea, [contenteditable="true"]):focus {
+  outline: none !important;
+}
+/* The native utilities layer sets important two-line limits, including a
+   fixed height on expansion. Grow in whole lines, then scroll in place. */
+@layer utilities {
+  html[data-dream-skin="active"] [data-question-transcript] [data-composer-input-layout="multiline"] {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: 6lh !important;
+    max-height: clamp(1lh, round(down, 25dvh / var(--codex-window-zoom, 1), 1lh), 6lh) !important;
+    overflow-y: auto !important;
+  }
+}
 /* The native scroll frame clips the editor outline. Keep the focus indicator
    on the rounded shell instead, ahead of the shared motion outline. Preserve
    border widths so focus never shifts text, attachments or the toolbar. */
