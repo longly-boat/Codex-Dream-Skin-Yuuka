@@ -1894,6 +1894,8 @@ args = [
   & (Join-Path $PSScriptRoot 'injector-exit-confirmation.tests.ps1') -Root $Root
   & (Join-Path $PSScriptRoot 'auto-launch-child-exit.tests.ps1') -Root $Root
   & (Join-Path $PSScriptRoot 'official-profile-discovery.tests.ps1') -Root $Root
+  & (Join-Path $PSScriptRoot 'store-entry.tests.ps1') -Root $Root
+  & (Join-Path $PSScriptRoot 'auto-launch-main-process.tests.ps1') -Root $Root
   & (Join-Path $PSScriptRoot 'auto-launch-hidden.tests.ps1') -Root $Root
   & (Join-Path $PSScriptRoot 'port-bindability.tests.ps1') -Root $Root
   & (Join-Path $PSScriptRoot 'acrylic-window.tests.ps1') -Root $Root

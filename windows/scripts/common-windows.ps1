@@ -795,6 +795,15 @@ function Test-DreamSkinCommandLineToken {
   return [regex]::IsMatch($CommandLine, $pattern)
 }
 
+function Assert-DreamSkinNotSkydive {
+  param([Parameter(Mandatory = $true)][object]$ProcessInfo)
+  # The secondary Store entry shares the main executable and has no --type.
+  # Do not reserve, close or replace a session launched for that entry.
+  if ("$($ProcessInfo.CommandLine)" -match '(?i)(?:^|[\s"])--open-skydive(?:$|[\s"=])') {
+    throw 'Skydive is using the Codex executable. Its session was left untouched.'
+  }
+}
+
 function Get-DreamSkinCodexDebugArgumentStatus {
   param(
     [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Processes,
@@ -1042,6 +1051,7 @@ function Get-DreamSkinRegisteredCodexProcessSnapshot {
     if ($matches.Count -ne 1) {
       throw "A Codex process matches more than one validated install: PID $processId"
     }
+    Assert-DreamSkinNotSkydive -ProcessInfo $process
     $install = $matches[0]
 
     $processHandle = $null
@@ -1091,6 +1101,7 @@ function Get-DreamSkinRegisteredCodexProcessSnapshot {
       -not (Test-DreamSkinPathEqual -Left $livePath -Right "$($install.Executable)")) {
       throw "A Codex process identity changed while it was captured: PID $processId"
     }
+    Assert-DreamSkinNotSkydive -ProcessInfo $liveProcess
     $confirmHandle = $null
     try {
       $confirmHandle = Get-Process -Id $processId -ErrorAction Stop
@@ -1470,7 +1481,23 @@ function ConvertTo-DreamSkinCodexInstall {
     $applications = @($Manifest.Package.Applications.Application | Where-Object {
       "$($_.Executable)".Replace('/', '\') -ieq 'app\ChatGPT.exe'
     })
-    if ($applications.Count -ne 1) { return $null }
+    if ($applications.Count -eq 2) {
+      # The Store may register App and Skydive against the same binary.
+      # Only disambiguate this exact pair. Never pick the first entry by order.
+      $primary = @($applications | Where-Object { $_.Id -ceq 'App' })
+      $secondary = @($applications | Where-Object { $_.Id -ceq 'Skydive' })
+      $uap10 = 'http://schemas.microsoft.com/appx/manifest/uap/windows10/10'
+      if ($primary.Count -ne 1 -or $secondary.Count -ne 1 -or
+        $primary[0].EntryPoint -cne 'Windows.FullTrustApplication' -or
+        $secondary[0].EntryPoint -cne 'Windows.FullTrustApplication' -or
+        $primary[0].SelectNodes('@*[local-name()="Parameters"]').Count -ne 0 -or
+        $secondary[0].SelectNodes('@*[local-name()="Parameters"]').Count -ne 1 -or
+        $secondary[0].GetAttribute('Parameters', $uap10) -cne '--open-skydive') {
+        return $null
+      }
+      $applications = $primary
+    }
+    if ($applications.Count -ne 1 -or $applications[0].Id -ieq 'Skydive') { return $null }
     $applicationId = "$($applications[0].Id)"
   } catch {
     return $null
@@ -3291,6 +3318,7 @@ function Stop-DreamSkinCodex {
 
   $processes = Get-DreamSkinCodexProcessesExcept -Codex $Codex -PreserveProcessIds $PreserveProcessIds
   if ($processes.Count -eq 0) { return }
+  foreach ($item in $processes) { Assert-DreamSkinNotSkydive -ProcessInfo $item }
   foreach ($item in $processes) {
     try { [void](Get-Process -Id $item.ProcessId -ErrorAction Stop).CloseMainWindow() } catch {}
   }
@@ -3309,6 +3337,7 @@ function Stop-DreamSkinCodex {
     $current = Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$item.ProcessId)" -ErrorAction SilentlyContinue
     $currentPath = if ($current) { Get-DreamSkinProcessExecutablePath -ProcessInfo $current } else { $null }
     if ($currentPath -and (Test-DreamSkinPathEqual -Left $currentPath -Right $Codex.Executable)) {
+      Assert-DreamSkinNotSkydive -ProcessInfo $current
       Stop-Process -Id $item.ProcessId -Force -ErrorAction SilentlyContinue
     }
   }

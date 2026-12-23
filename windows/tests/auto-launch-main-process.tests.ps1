@@ -44,6 +44,21 @@ function Reject([string]$Label,[scriptblock]$Action) {
 $main=New-Row 100
 $child=New-Row 101 '--type=renderer'
 $gpu=New-Row 102 '--type=gpu-process'
+$secondary=New-Row 100 '"--open-skydive"'
+Set-Fixture @($secondary) @($secondary)
+Reject 'secondary entry cannot be reserved' { Snapshot }
+Set-Fixture @($secondary) @($main)
+Reject 'secondary entry at first observation' { Snapshot }
+Set-Fixture @($main) @($secondary)
+Reject 'secondary entry at confirmation' { Snapshot }
+foreach ($argsText in @('--open-skydive','--open-skydive=1')) {
+  $row=New-Row 100 $argsText
+  Set-Fixture @($row) @($row)
+  Reject 'secondary entry argument' { Snapshot }
+}
+$ordinary=New-Row 100 '--user-data-dir=C:\Sandbox\--open-skydive'
+Set-Fixture @($ordinary) @($ordinary)
+if (@((Snapshot).TargetProcesses).Count -ne 1) { throw 'An ordinary path was mistaken for a secondary entry.' }
 Set-Fixture @($main,$child) @($main,$gpu)
 $result=Snapshot
 if (@($result.TargetProcesses).Count -ne 1 -or $result.TargetProcesses[0].processId -ne 100) { throw 'Dynamic children changed the main-process reservation.' }
@@ -156,3 +171,17 @@ function Get-CimInstance {
 $empty=Get-DreamSkinRegisteredCodexProcessSnapshot -RegisteredInstalls @($script:install) -ExpectedSessionId 7
 if($empty.TargetProcesses.Count -ne 0 -or $script:emptyReads -ne 1){throw 'Empty inventory performed redundant identity reads'}
 Write-Output 'PASS: optimized close rejects new mains before action; empty snapshot uses one fresh inventory.'
+
+# A manual restart must check the complete set before closing even the first window.
+$script:manualCalls=0
+function Get-DreamSkinCodexProcessesExcept { param($Codex,$PreserveProcessIds) return @($main,$secondary) }
+function Get-Process { param($Id) $script:manualCalls++; throw 'Unexpected window lookup.' }
+function Stop-Process { param($Id,[switch]$Force) $script:manualCalls++; throw 'Unexpected stop.' }
+try {
+  Stop-DreamSkinCodex -Codex $script:install -AllowForce
+  throw 'Manual restart accepted a secondary entry.'
+} catch {
+  if ($_.Exception.Message -notlike 'Skydive is using*') { throw }
+}
+if ($script:manualCalls -ne 0) { throw 'Manual restart tried to close a shared session.' }
+Write-Output 'PASS: manual restart leaves shared Skydive sessions untouched.'
